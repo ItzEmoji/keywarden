@@ -111,12 +111,21 @@ func (c *Client) FindByRepoID(repoID string) (*Note, error) { return c.read.Find
 // FindByRepoURL returns the note whose repo_url addresses the same repo as url.
 func (c *Client) FindByRepoURL(url string) (*Note, error) { return c.read.FindByRepoURL(url) }
 
-// CreateNote stores n via the write backend and verifies it reads back.
+// CreateNote stores n via the write backend and verifies it reads back. When
+// reads are served by rbw but the write went through bw, rbw's local database
+// is refreshed so the new note is immediately visible.
 func (c *Client) CreateNote(n *Note) error {
 	if c.write != c.read {
 		if err := c.write.EnsureUnlocked(); err != nil {
 			return err
 		}
 	}
-	return c.write.CreateNote(n)
+	if err := c.write.CreateNote(n); err != nil {
+		return err
+	}
+	if r, ok := c.read.(*rbwBackend); ok && c.write != c.read {
+		r.synced = false // force a fresh sync even if one already ran
+		r.syncQuiet()
+	}
+	return nil
 }

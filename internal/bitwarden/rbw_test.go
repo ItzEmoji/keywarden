@@ -102,6 +102,27 @@ func TestRBWEnsureUnlockedWhenLockedRunsUnlock(t *testing.T) {
 	}
 }
 
+func TestHybridCreateViaBWReadableViaRBW(t *testing.T) {
+	setupHybrid(t)
+	c := bitwarden.NewClient() // auto-select: rbw reads, bw writes
+	n := testNote("cccc3333cccc3333cccc3333cccc3333", "git@example.com:me/hybrid.git")
+	if err := c.CreateNote(n); err != nil {
+		t.Fatalf("CreateNote (hybrid): %v", err)
+	}
+	// Read path must see the note (shared fake state) ...
+	got, err := c.FindByRepoID(n.RepoID)
+	if err != nil {
+		t.Fatalf("FindByRepoID via rbw after bw write: %v", err)
+	}
+	if got.AgeIdentity != n.AgeIdentity {
+		t.Fatalf("mismatch: %+v", got)
+	}
+	// ... and the composite must have refreshed rbw's local database.
+	if _, err := os.Stat(filepath.Join(os.Getenv("FAKE_BW_DIR"), "sync-ran")); err != nil {
+		t.Fatal("CreateNote via bw must trigger rbw sync so the note is visible to rbw reads")
+	}
+}
+
 func TestVaultRoutingOverride(t *testing.T) {
 	setupHybrid(t)
 	// Break rbw completely; forcing bw must still work...

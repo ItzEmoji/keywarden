@@ -14,10 +14,22 @@ import (
 // TestEndToEnd exercises the full advertised flow against a local bare remote
 // and the fake Bitwarden CLI: init -> add -> list -> use -> status.
 func TestEndToEnd(t *testing.T) {
+	setupEnv(t)
+	runE2EFlow(t)
+}
+
+// TestEndToEndHybrid runs the same flow with the fake rbw also installed, so
+// reads go through the rbw backend and the write goes through bw.
+func TestEndToEndHybrid(t *testing.T) {
+	setupEnvHybrid(t)
+	runE2EFlow(t)
+}
+
+func runE2EFlow(t *testing.T) {
+	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
-	setupEnv(t)
 	remote := testutil.BareRemote(t)
 
 	out := runCLI(t, "\n", "init", remote)

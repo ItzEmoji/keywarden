@@ -17,6 +17,19 @@ func setupEnv(t *testing.T) {
 	t.Setenv("FAKE_BW_DIR", t.TempDir())
 	t.Setenv("FAKE_BW_STATUS", "unlocked")
 	t.Setenv("BW_SESSION", "")
+	t.Setenv("KEYWARDEN_VAULT", "bw")
+}
+
+// setupEnvHybrid additionally puts the fake rbw on PATH (sharing state with
+// the fake bw) and lets NewClient auto-select rbw reads + bw writes.
+func setupEnvHybrid(t *testing.T) {
+	t.Helper()
+	setupEnv(t)
+	dir := testutil.BuildFakeRBW(t)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("KEYWARDEN_VAULT", "")
+	t.Setenv("FAKE_RBW_LOCKED", "")
+	t.Setenv("FAKE_RBW_UNLOCK_FAILS", "")
 }
 
 // runCLI executes the root command in-process and returns combined output.
