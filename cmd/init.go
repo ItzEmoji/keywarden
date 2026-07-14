@@ -146,7 +146,7 @@ Register the deploy key shown above, then re-run:  keywarden init %s`,
 // ensureNote finds the existing note for this URL (resuming an interrupted
 // init) or generates fresh keys and stores them in Bitwarden. The note is
 // durably stored and verified before anything is pushed to the repo.
-func ensureNote(cmd *cobra.Command, bw *bitwarden.Client, url string) (*bitwarden.Note, error) {
+func ensureNote(cmd *cobra.Command, bw bitwarden.Backend, url string) (*bitwarden.Note, error) {
 	existing, err := bw.FindByRepoURL(url)
 	if err == nil {
 		cmd.Println("Reusing existing keys from Bitwarden for this repository URL.")

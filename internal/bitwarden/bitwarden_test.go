@@ -19,18 +19,6 @@ func setupFakeBW(t *testing.T) {
 	t.Setenv("KEYWARDEN_VAULT", "bw")
 }
 
-func TestStatus(t *testing.T) {
-	setupFakeBW(t)
-	t.Setenv("FAKE_BW_STATUS", "locked")
-	s, err := bitwarden.NewClient().Status()
-	if err != nil {
-		t.Fatalf("Status: %v", err)
-	}
-	if s != "locked" {
-		t.Fatalf("want locked, got %q", s)
-	}
-}
-
 func TestEnsureUnlockedWhenUnlocked(t *testing.T) {
 	setupFakeBW(t)
 	if err := bitwarden.NewClient().EnsureUnlocked(); err != nil {

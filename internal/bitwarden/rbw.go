@@ -139,8 +139,9 @@ func (r *rbwBackend) FindByRepoURL(url string) (*Note, error) {
 }
 
 // CreateNote stores n as an rbw entry (login item with empty password; the
-// note JSON goes in the notes field) and verifies it reads back. Used only
-// when the official bw CLI is not installed.
+// note JSON goes in the notes field) and verifies it reads back. This is the
+// default write path: keywarden reads only the notes body, so the item type
+// does not matter, and bw reads these entries back fine.
 func (r *rbwBackend) CreateNote(n *Note) error {
 	notes, err := json.Marshal(n)
 	if err != nil {

@@ -15,7 +15,7 @@ import (
 // dir. It prefers the deploy key (found by URL); if the URL is not in any
 // note — e.g. written in a different form — it falls back to the user's own
 // git access and then looks the note up by the cloned repo's id.
-func openRepo(bw *bitwarden.Client, url string) (*bitwarden.Note, *gitrepo.Repo, func(), error) {
+func openRepo(bw bitwarden.Backend, url string) (*bitwarden.Note, *gitrepo.Repo, func(), error) {
 	if err := giturl.ValidateRemote(url); err != nil {
 		return nil, nil, nil, err
 	}

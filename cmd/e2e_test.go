@@ -18,11 +18,14 @@ func TestEndToEnd(t *testing.T) {
 	runE2EFlow(t)
 }
 
-// TestEndToEndHybrid runs the same flow with the fake rbw also installed, so
-// reads go through the rbw backend and the write goes through bw.
-func TestEndToEndHybrid(t *testing.T) {
-	setupEnvHybrid(t)
+// TestEndToEndRBW runs the same flow with the fake rbw also installed, so the
+// whole flow — the init write included — goes through the rbw backend.
+func TestEndToEndRBW(t *testing.T) {
+	setupEnvRBW(t)
 	runE2EFlow(t)
+	if !noteWrittenByRBW(t) {
+		t.Fatal("with rbw installed, init must store the note through rbw, not bw")
+	}
 }
 
 func runE2EFlow(t *testing.T) {

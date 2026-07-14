@@ -11,8 +11,8 @@ import (
 	"keywarden/internal/testutil"
 )
 
-// setupHybrid puts BOTH fakes on PATH sharing one state dir and lets
-// NewClient auto-select (rbw reads, bw writes).
+// setupHybrid puts BOTH fakes on PATH sharing one state dir, so NewClient
+// auto-selects rbw and KEYWARDEN_VAULT can force either.
 func setupHybrid(t *testing.T) {
 	t.Helper()
 	setupFakeBW(t)
@@ -99,27 +99,6 @@ func TestRBWEnsureUnlockedWhenLockedRunsUnlock(t *testing.T) {
 	t.Setenv("FAKE_RBW_LOCKED", "1")
 	if err := bitwarden.NewClient().EnsureUnlocked(); err != nil {
 		t.Fatalf("EnsureUnlocked should run rbw unlock and succeed: %v", err)
-	}
-}
-
-func TestHybridCreateViaBWReadableViaRBW(t *testing.T) {
-	setupHybrid(t)
-	c := bitwarden.NewClient() // auto-select: rbw reads, bw writes
-	n := testNote("cccc3333cccc3333cccc3333cccc3333", "git@example.com:me/hybrid.git")
-	if err := c.CreateNote(n); err != nil {
-		t.Fatalf("CreateNote (hybrid): %v", err)
-	}
-	// Read path must see the note (shared fake state) ...
-	got, err := c.FindByRepoID(n.RepoID)
-	if err != nil {
-		t.Fatalf("FindByRepoID via rbw after bw write: %v", err)
-	}
-	if got.AgeIdentity != n.AgeIdentity {
-		t.Fatalf("mismatch: %+v", got)
-	}
-	// ... and the composite must have refreshed rbw's local database.
-	if _, err := os.Stat(filepath.Join(os.Getenv("FAKE_BW_DIR"), "sync-ran")); err != nil {
-		t.Fatal("CreateNote via bw must trigger rbw sync so the note is visible to rbw reads")
 	}
 }
 

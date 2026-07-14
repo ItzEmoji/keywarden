@@ -1,8 +1,8 @@
 // Package bitwarden stores keywarden's per-repository key material in a
-// Bitwarden vault. Reads prefer the rbw agent (answers in milliseconds over a
-// user-only Unix socket); writes prefer the official bw CLI (creates real
-// Secure Notes). Session material lives in process memory or the rbw agent —
-// never on disk, never printed.
+// Bitwarden vault. It talks to one CLI per process: the rbw agent when it is
+// installed (it answers in milliseconds over a user-only Unix socket), and the
+// official bw CLI otherwise. Session material lives in process memory or the
+// rbw agent — never on disk, never printed.
 package bitwarden
 
 import (
@@ -66,66 +66,20 @@ func parseNote(notes string) (*Note, error) {
 	return &n, nil
 }
 
-// Client routes vault reads to the fastest available backend and writes to
-// the one that produces real Secure Notes. KEYWARDEN_VAULT=bw|rbw forces a
-// single backend for every operation.
-type Client struct {
-	read  Backend
-	write Backend
-	bw    *bwBackend
-}
-
-// NewClient picks backends: KEYWARDEN_VAULT=bw|rbw forces one for everything;
-// otherwise reads go to rbw when installed (fast agent) and writes go to bw
-// when installed (real Secure Notes), each falling back to the other.
-func NewClient() *Client {
-	bw := newBWBackend()
-	c := &Client{read: bw, write: bw, bw: bw}
+// NewClient selects the backend for this process: KEYWARDEN_VAULT=bw|rbw
+// forces one, otherwise rbw is preferred when installed and bw is the
+// fallback. rbw serves every operation it is selected for, writes included —
+// its items are login entries rather than Secure Notes, which keywarden does
+// not distinguish, and notes written by either CLI are readable by the other.
+func NewClient() Backend {
 	switch os.Getenv("KEYWARDEN_VAULT") {
 	case "bw":
-		return c
+		return newBWBackend()
 	case "rbw":
-		r := newRBWBackend()
-		c.read, c.write = r, r
-		return c
+		return newRBWBackend()
 	}
 	if installed("rbw") {
-		c.read = newRBWBackend()
-		if !installed("bw") {
-			c.write = c.read
-		}
+		return newRBWBackend()
 	}
-	return c
-}
-
-// EnsureUnlocked makes the read backend usable (the write backend unlocks
-// lazily inside CreateNote, so read-only commands never pay for it).
-func (c *Client) EnsureUnlocked() error { return c.read.EnsureUnlocked() }
-
-// Status reports the official bw CLI's vault status.
-func (c *Client) Status() (string, error) { return c.bw.Status() }
-
-// FindByRepoID returns the note named keywarden/<repoID>.
-func (c *Client) FindByRepoID(repoID string) (*Note, error) { return c.read.FindByRepoID(repoID) }
-
-// FindByRepoURL returns the note whose repo_url addresses the same repo as url.
-func (c *Client) FindByRepoURL(url string) (*Note, error) { return c.read.FindByRepoURL(url) }
-
-// CreateNote stores n via the write backend and verifies it reads back. When
-// reads are served by rbw but the write went through bw, rbw's local database
-// is refreshed so the new note is immediately visible.
-func (c *Client) CreateNote(n *Note) error {
-	if c.write != c.read {
-		if err := c.write.EnsureUnlocked(); err != nil {
-			return err
-		}
-	}
-	if err := c.write.CreateNote(n); err != nil {
-		return err
-	}
-	if r, ok := c.read.(*rbwBackend); ok && c.write != c.read {
-		r.synced = false // force a fresh sync even if one already ran
-		r.syncQuiet()
-	}
-	return nil
+	return newBWBackend()
 }
