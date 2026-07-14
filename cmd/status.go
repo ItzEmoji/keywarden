@@ -7,9 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/crypto"
 	"keywarden/internal/repo"
+	"keywarden/internal/vault"
 )
 
 var statusCmd = &cobra.Command{
@@ -34,16 +34,16 @@ func runStatus(cmd *cobra.Command, args []string) error {
 		return true
 	}
 
-	if !check("bitwarden cli installed", bitwarden.CheckInstalled()) {
+	if !check("rbw installed", vault.CheckInstalled()) {
 		return errors.New("status: FAILED")
 	}
-	bw := bitwarden.NewClient()
-	if !check("bitwarden vault unlocked", bw.EnsureUnlocked()) {
+	vlt := vault.New()
+	if !check("vault unlocked", vlt.EnsureUnlocked()) {
 		return errors.New("status: FAILED")
 	}
 
-	note, r, done, err := openRepo(bw, url)
-	if !check("repository reachable and bitwarden note found", err) {
+	note, r, done, err := openRepo(vlt, url)
+	if !check("repository reachable and vault item found", err) {
 		return errors.New("status: FAILED")
 	}
 	defer done()

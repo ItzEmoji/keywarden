@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/gitrepo"
 	"keywarden/internal/repo"
 	"keywarden/internal/testutil"
+	"keywarden/internal/vault"
 )
 
 func TestInitBootstrapsRepoAndNote(t *testing.T) {
@@ -34,9 +34,9 @@ func TestInitBootstrapsRepoAndNote(t *testing.T) {
 	}
 
 	// The Bitwarden note exists and matches.
-	note, err := bitwarden.NewClient().FindByRepoID(meta.ID)
+	note, err := vault.New().FindByRepoID(meta.ID)
 	if err != nil {
-		t.Fatalf("bitwarden note missing after init: %v", err)
+		t.Fatalf("vault item missing after init: %v", err)
 	}
 	if note.RepoURL != remote {
 		t.Fatalf("note repo_url = %q, want %q", note.RepoURL, remote)

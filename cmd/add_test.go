@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/crypto"
 	"keywarden/internal/gitrepo"
 	"keywarden/internal/repo"
 	"keywarden/internal/testutil"
+	"keywarden/internal/vault"
 )
 
 func TestAddSSHEncryptsCommitsAndPushes(t *testing.T) {
@@ -55,7 +55,7 @@ func TestAddSSHEncryptsCommitsAndPushes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	note, err := bitwarden.NewClient().FindByRepoID(meta.ID)
+	note, err := vault.New().FindByRepoID(meta.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

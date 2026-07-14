@@ -5,22 +5,23 @@ import (
 	"fmt"
 	"strings"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/gitrepo"
 	"keywarden/internal/giturl"
 	"keywarden/internal/repo"
+	"keywarden/internal/sshkey"
+	"keywarden/internal/vault"
 )
 
 // openRepo locates the repo's Bitwarden note and clones the repo to a temp
 // dir. It prefers the deploy key (found by URL); if the URL is not in any
 // note — e.g. written in a different form — it falls back to the user's own
 // git access and then looks the note up by the cloned repo's id.
-func openRepo(bw bitwarden.Backend, url string) (*bitwarden.Note, *gitrepo.Repo, func(), error) {
+func openRepo(vlt *vault.Client, url string) (*vault.Note, *gitrepo.Repo, func(), error) {
 	if err := giturl.ValidateRemote(url); err != nil {
 		return nil, nil, nil, err
 	}
-	note, err := bw.FindByRepoURL(url)
-	if err != nil && !errors.Is(err, bitwarden.ErrNoteNotFound) {
+	note, err := vlt.FindByRepoURL(url)
+	if err != nil && !errors.Is(err, vault.ErrNoteNotFound) {
 		return nil, nil, nil, err
 	}
 	noteErr := err
@@ -52,12 +53,25 @@ so keywarden fell back to your own git access, which also failed`, url, err, not
 		done()
 		return nil, nil, nil, fmt.Errorf("%s: %w — run 'keywarden init %s' first", url, err, url)
 	}
-	note, err = bw.FindByRepoID(meta.ID)
+	note, err = vlt.FindByRepoID(meta.ID)
 	if err != nil {
 		done()
 		return nil, nil, nil, err
 	}
 	return note, r, done, nil
+}
+
+// deployKeyComment labels the generated deploy key wherever it surfaces.
+const deployKeyComment = "keywarden-deploy"
+
+// deployPublicKey derives the repo's deploy public key from the private half
+// held in the vault; only the private key is stored.
+func deployPublicKey(note *vault.Note) (string, error) {
+	pub, err := sshkey.PublicOf(note.SSHPrivateKey, deployKeyComment)
+	if err != nil {
+		return "", fmt.Errorf("vault item for %s holds an unusable deploy key: %w", note.RepoURL, err)
+	}
+	return pub, nil
 }
 
 // looksLikePrivateKey is a heuristic sanity check for `add ssh` sources.

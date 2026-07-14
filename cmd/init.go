@@ -10,12 +10,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/crypto"
 	"keywarden/internal/gitrepo"
 	"keywarden/internal/giturl"
 	"keywarden/internal/repo"
 	"keywarden/internal/sshkey"
+	"keywarden/internal/vault"
 )
 
 var initCmd = &cobra.Command{
@@ -30,7 +30,7 @@ func init() { rootCmd.AddCommand(initCmd) }
 const readmeContent = `# Secrets repository
 
 Managed by keywarden. Every file ending in .age is encrypted with age;
-the decryption key lives in a Bitwarden Secure Note. Never commit plaintext.
+the decryption key lives in a Bitwarden item. Never commit plaintext.
 `
 
 const gitignoreContent = `# keywarden: defense in depth — common plaintext key names must never land here
@@ -58,15 +58,15 @@ func runInit(cmd *cobra.Command, args []string) error {
 	if err := giturl.ValidateRemote(url); err != nil {
 		return err
 	}
-	if err := bitwarden.CheckInstalled(); err != nil {
+	if err := vault.CheckInstalled(); err != nil {
 		return err
 	}
 	if _, err := exec.LookPath("git"); err != nil {
 		return errors.New("git is not installed; install it (https://git-scm.com/downloads) and re-run keywarden init")
 	}
 
-	bw := bitwarden.NewClient()
-	if err := bw.EnsureUnlocked(); err != nil {
+	vlt := vault.New()
+	if err := vlt.EnsureUnlocked(); err != nil {
 		return err
 	}
 
@@ -74,7 +74,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	// then with a deploy key from a previous init of this URL (second machine).
 	r, cleanupClone, cloneErr := gitrepo.CloneTemp(url, "")
 	if cloneErr != nil {
-		if note, err := bw.FindByRepoURL(url); err == nil {
+		if note, err := vlt.FindByRepoURL(url); err == nil {
 			r, cleanupClone, cloneErr = gitrepo.CloneTemp(url, note.SSHPrivateKey)
 		}
 	}
@@ -82,11 +82,15 @@ func runInit(cmd *cobra.Command, args []string) error {
 	if cloneErr == nil {
 		defer cleanupClone()
 		if meta, err := repo.Read(r.Dir); err == nil {
-			note, err := bw.FindByRepoID(meta.ID)
+			note, err := vlt.FindByRepoID(meta.ID)
 			if err != nil {
-				return fmt.Errorf("repository at %s is initialized (id %s) but its Bitwarden note is missing — restore it or re-create the repo: %w", url, meta.ID, err)
+				return fmt.Errorf("repository at %s is initialized (id %s) but its vault item is missing — restore it or re-create the repo: %w", url, meta.ID, err)
 			}
-			cmd.Printf("Already initialized.\n  repo id:    %s\n  deploy key: %s\n", meta.ID, note.SSHPublicKey)
+			pub, err := deployPublicKey(note)
+			if err != nil {
+				return err
+			}
+			cmd.Printf("Already initialized.\n  repo id:    %s\n  deploy key: %s\n", meta.ID, pub)
 			return nil
 		}
 		empty, err := isEffectivelyEmpty(r.Dir)
@@ -105,7 +109,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 		defer cleanupClone()
 	}
 
-	note, err := ensureNote(cmd, bw, url)
+	note, err := ensureNote(cmd, vlt, url)
 	if err != nil {
 		return err
 	}
@@ -128,15 +132,19 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	cmd.Printf(deployKeyInstructions, url, note.SSHPublicKey)
+	pub, err := deployPublicKey(note)
+	if err != nil {
+		return err
+	}
+	cmd.Printf(deployKeyInstructions, url, pub)
 	_, _ = bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
 
 	if err := r.Push(note.SSHPrivateKey); err != nil {
 		return fmt.Errorf(`push failed: %w
 
-Your keys are safe in Bitwarden (note %q) — nothing is lost.
+Your keys are safe in Bitwarden (item %q) — nothing is lost.
 Register the deploy key shown above, then re-run:  keywarden init %s`,
-			err, bitwarden.NoteName(note.RepoID), url)
+			err, vault.ItemName(url), url)
 	}
 
 	cmd.Printf("\nInitialized keywarden repository.\n  remote:  %s\n  repo id: %s\n\nNext steps:\n  keywarden add ssh ~/.ssh/id_ed25519 %s keys/\n  keywarden use ssh %s keys/id_ed25519.age\n", url, note.RepoID, url, url)
@@ -146,13 +154,13 @@ Register the deploy key shown above, then re-run:  keywarden init %s`,
 // ensureNote finds the existing note for this URL (resuming an interrupted
 // init) or generates fresh keys and stores them in Bitwarden. The note is
 // durably stored and verified before anything is pushed to the repo.
-func ensureNote(cmd *cobra.Command, bw bitwarden.Backend, url string) (*bitwarden.Note, error) {
-	existing, err := bw.FindByRepoURL(url)
+func ensureNote(cmd *cobra.Command, vlt *vault.Client, url string) (*vault.Note, error) {
+	existing, err := vlt.FindByRepoURL(url)
 	if err == nil {
 		cmd.Println("Reusing existing keys from Bitwarden for this repository URL.")
 		return existing, nil
 	}
-	if !errors.Is(err, bitwarden.ErrNoteNotFound) {
+	if !errors.Is(err, vault.ErrNoteNotFound) {
 		return nil, err
 	}
 
@@ -161,7 +169,7 @@ func ensureNote(cmd *cobra.Command, bw bitwarden.Backend, url string) (*bitwarde
 	if err != nil {
 		return nil, err
 	}
-	kp, err := sshkey.Generate("keywarden-deploy")
+	kp, err := sshkey.Generate(deployKeyComment)
 	if err != nil {
 		return nil, err
 	}
@@ -171,14 +179,13 @@ func ensureNote(cmd *cobra.Command, bw bitwarden.Backend, url string) (*bitwarde
 	}
 
 	cmd.Println("Storing private keys in Bitwarden...")
-	note := &bitwarden.Note{
+	note := &vault.Note{
 		RepoID:        repoID,
 		RepoURL:       url,
 		AgeIdentity:   id.Private,
 		SSHPrivateKey: kp.PrivatePEM,
-		SSHPublicKey:  kp.Public,
 	}
-	if err := bw.CreateNote(note); err != nil {
+	if err := vlt.Create(note); err != nil {
 		return nil, err
 	}
 	return note, nil

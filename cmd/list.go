@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/repo"
+	"keywarden/internal/vault"
 )
 
 var listCmd = &cobra.Command{
@@ -27,11 +27,11 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	// The deploy key in Bitwarden may be the only access this machine has to
 	// the repo, so list authenticates exactly like add/use/status.
-	bw := bitwarden.NewClient()
-	if err := bw.EnsureUnlocked(); err != nil {
+	vlt := vault.New()
+	if err := vlt.EnsureUnlocked(); err != nil {
 		return err
 	}
-	_, r, done, err := openRepo(bw, url)
+	_, r, done, err := openRepo(vlt, url)
 	if err != nil {
 		return err
 	}

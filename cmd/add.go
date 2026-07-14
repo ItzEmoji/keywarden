@@ -7,9 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/crypto"
 	"keywarden/internal/repo"
+	"keywarden/internal/vault"
 )
 
 var addCmd = &cobra.Command{
@@ -40,12 +40,12 @@ func runAddSSH(cmd *cobra.Command, args []string) error {
 		cmd.PrintErrln("warning: source does not look like a private key; encrypting it anyway")
 	}
 
-	bw := bitwarden.NewClient()
-	if err := bw.EnsureUnlocked(); err != nil {
+	vlt := vault.New()
+	if err := vlt.EnsureUnlocked(); err != nil {
 		return err
 	}
 
-	note, r, done, err := openRepo(bw, url)
+	note, r, done, err := openRepo(vlt, url)
 	if err != nil {
 		return err
 	}

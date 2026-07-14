@@ -12,20 +12,10 @@ import (
 )
 
 // TestEndToEnd exercises the full advertised flow against a local bare remote
-// and the fake Bitwarden CLI: init -> add -> list -> use -> status.
+// and the fake rbw: init -> add -> list -> use -> status.
 func TestEndToEnd(t *testing.T) {
 	setupEnv(t)
 	runE2EFlow(t)
-}
-
-// TestEndToEndRBW runs the same flow with the fake rbw also installed, so the
-// whole flow — the init write included — goes through the rbw backend.
-func TestEndToEndRBW(t *testing.T) {
-	setupEnvRBW(t)
-	runE2EFlow(t)
-	if !noteWrittenByRBW(t) {
-		t.Fatal("with rbw installed, init must store the note through rbw, not bw")
-	}
 }
 
 func runE2EFlow(t *testing.T) {

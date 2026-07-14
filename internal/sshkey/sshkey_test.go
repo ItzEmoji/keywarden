@@ -84,3 +84,23 @@ func TestLoadIntoAgentNoSocketFails(t *testing.T) {
 		t.Fatalf("want SSH_AUTH_SOCK error, got %v", err)
 	}
 }
+
+func TestPublicOfDerivesGeneratedPublicKey(t *testing.T) {
+	kp, err := sshkey.Generate("keywarden-deploy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := sshkey.PublicOf(kp.PrivatePEM, "keywarden-deploy")
+	if err != nil {
+		t.Fatalf("PublicOf: %v", err)
+	}
+	if got != kp.Public {
+		t.Fatalf("derived public key does not match the generated one:\n got: %s\nwant: %s", got, kp.Public)
+	}
+}
+
+func TestPublicOfRejectsGarbage(t *testing.T) {
+	if _, err := sshkey.PublicOf("not a key", "c"); err == nil {
+		t.Fatal("PublicOf must reject data that is not an SSH private key")
+	}
+}

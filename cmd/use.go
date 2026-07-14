@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"keywarden/internal/bitwarden"
 	"keywarden/internal/crypto"
 	"keywarden/internal/repo"
 	"keywarden/internal/sshkey"
+	"keywarden/internal/vault"
 )
 
 var useCmd = &cobra.Command{
@@ -43,12 +43,12 @@ Start one with:  eval "$(ssh-agent -s)"  and retry.
 keywarden never writes decrypted keys to disk, so an agent is required`)
 	}
 
-	bw := bitwarden.NewClient()
-	if err := bw.EnsureUnlocked(); err != nil {
+	vlt := vault.New()
+	if err := vlt.EnsureUnlocked(); err != nil {
 		return err
 	}
 
-	note, r, done, err := openRepo(bw, url)
+	note, r, done, err := openRepo(vlt, url)
 	if err != nil {
 		return err
 	}

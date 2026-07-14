@@ -46,6 +46,17 @@ func Generate(comment string) (*KeyPair, error) {
 	}, nil
 }
 
+// PublicOf derives the authorized_keys public entry from an OpenSSH private
+// key, so only the private half needs storing in the vault.
+func PublicOf(privatePEM, comment string) (string, error) {
+	signer, err := ssh.ParsePrivateKey([]byte(privatePEM))
+	if err != nil {
+		return "", fmt.Errorf("not a valid SSH private key: %w", err)
+	}
+	line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
+	return line + " " + comment, nil
+}
+
 // LoadIntoAgent parses an OpenSSH private key and adds it to the agent at
 // SSH_AUTH_SOCK. ttl > 0 sets the agent's lifetime constraint.
 func LoadIntoAgent(privatePEM []byte, comment string, ttl time.Duration) error {

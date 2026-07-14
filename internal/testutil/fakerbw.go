@@ -8,14 +8,14 @@ import (
 )
 
 // BuildFakeRBW compiles the fake rbw CLI into a temp dir as "rbw" and returns
-// that dir. Callers prepend it to PATH; it shares FAKE_BW_DIR with fakebw.
+// that dir. Callers prepend it to PATH and point FAKE_RBW_DIR at a state dir.
 func BuildFakeRBW(t *testing.T) string {
 	t.Helper()
 	_, self, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("cannot locate testutil source file")
 	}
-	src := filepath.Join(filepath.Dir(self), "..", "bitwarden", "testdata", "fakerbw")
+	src := filepath.Join(filepath.Dir(self), "..", "vault", "testdata", "fakerbw")
 	dir := t.TempDir()
 	cmd := exec.Command("go", "build", "-o", filepath.Join(dir, "rbw"), ".")
 	cmd.Dir = src
