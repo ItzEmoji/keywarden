@@ -16,6 +16,7 @@ func setupFakeBW(t *testing.T) {
 	t.Setenv("FAKE_BW_DIR", t.TempDir())
 	t.Setenv("FAKE_BW_STATUS", "unlocked")
 	t.Setenv("BW_SESSION", "")
+	t.Setenv("KEYWARDEN_VAULT", "bw")
 }
 
 func TestStatus(t *testing.T) {
