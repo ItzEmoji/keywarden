@@ -1,0 +1,5 @@
+# superpowers working documents are never committed (user rule)
+docs/superpowers/
+
+# build output
+/keywarden
