@@ -75,12 +75,26 @@ type Client struct {
 	bw    *bwBackend
 }
 
-// NewClient picks backends. The rbw backend is wired in once it exists; until
-// then everything goes through bw.
+// NewClient picks backends: KEYWARDEN_VAULT=bw|rbw forces one for everything;
+// otherwise reads go to rbw when installed (fast agent) and writes go to bw
+// when installed (real Secure Notes), each falling back to the other.
 func NewClient() *Client {
 	bw := newBWBackend()
 	c := &Client{read: bw, write: bw, bw: bw}
-	_ = os.Getenv("KEYWARDEN_VAULT") // honored once the rbw backend exists
+	switch os.Getenv("KEYWARDEN_VAULT") {
+	case "bw":
+		return c
+	case "rbw":
+		r := newRBWBackend()
+		c.read, c.write = r, r
+		return c
+	}
+	if installed("rbw") {
+		c.read = newRBWBackend()
+		if !installed("bw") {
+			c.write = c.read
+		}
+	}
 	return c
 }
 
