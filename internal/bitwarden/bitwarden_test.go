@@ -76,6 +76,32 @@ func TestCreateAndFindNote(t *testing.T) {
 	}
 }
 
+func TestFindByRepoURLMatchesEquivalentSpellings(t *testing.T) {
+	setupFakeBW(t)
+	c := bitwarden.NewClient()
+	n := &bitwarden.Note{
+		RepoID:      "cafecafecafecafecafecafecafecafe",
+		RepoURL:     "git@example.com:Me/Secrets.git",
+		AgeIdentity: "AGE-SECRET-KEY-1EQUIV",
+	}
+	if err := c.CreateNote(n); err != nil {
+		t.Fatalf("CreateNote: %v", err)
+	}
+	for _, spelling := range []string{
+		"git@example.com:me/secrets",
+		"https://example.com/Me/Secrets.git",
+		"ssh://git@example.com/me/Secrets",
+	} {
+		got, err := c.FindByRepoURL(spelling)
+		if err != nil {
+			t.Fatalf("FindByRepoURL(%q): %v", spelling, err)
+		}
+		if got.RepoID != n.RepoID {
+			t.Fatalf("FindByRepoURL(%q) matched wrong note: %+v", spelling, got)
+		}
+	}
+}
+
 func TestFindMissingNoteIsErrNoteNotFound(t *testing.T) {
 	setupFakeBW(t)
 	c := bitwarden.NewClient()

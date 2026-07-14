@@ -33,6 +33,26 @@ func TestListShowsEncryptedFiles(t *testing.T) {
 	}
 }
 
+// TestListWorksWithDeployKeyOnly proves list does not depend on the caller's
+// personal git access: the URL recorded in the Bitwarden note is the only way
+// to reach the repo, exactly like a machine whose sole access is the deploy key.
+func TestListWorksWithDeployKeyOnly(t *testing.T) {
+	setupEnv(t)
+	remote := testutil.BareRemote(t)
+	runCLI(t, "\n", "init", remote)
+
+	src := filepath.Join(t.TempDir(), "id_a")
+	if err := os.WriteFile(src, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nx\n-----END OPENSSH PRIVATE KEY-----\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runCLI(t, "", "add", "ssh", src, remote, "keys/")
+
+	out := runCLI(t, "", "list", remote)
+	if !strings.Contains(out, "keys/id_a.age") {
+		t.Fatalf("list must use the note's deploy key, got:\n%s", out)
+	}
+}
+
 func TestListEmptyRepo(t *testing.T) {
 	setupEnv(t)
 	remote := testutil.BareRemote(t)

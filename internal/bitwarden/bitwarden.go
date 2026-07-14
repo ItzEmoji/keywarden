@@ -14,6 +14,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"keywarden/internal/giturl"
 )
 
 const installInstructions = `the Bitwarden CLI (bw) is not installed.
@@ -180,15 +182,17 @@ func (c *Client) FindByRepoID(repoID string) (*Note, error) {
 	return nil, fmt.Errorf("%w for repo id %s", ErrNoteNotFound, repoID)
 }
 
-// FindByRepoURL returns the first keywarden note whose repo_url matches url
-// exactly. Used when the repo cannot be cloned (and thus its id read) yet.
+// FindByRepoURL returns the first keywarden note whose repo_url addresses the
+// same repository as url (spelling differences like ssh vs https, case, or a
+// .git suffix don't matter). Used when the repo cannot be cloned (and thus its
+// id read) yet.
 func (c *Client) FindByRepoURL(url string) (*Note, error) {
 	items, err := c.listKeywardenItems()
 	if err != nil {
 		return nil, err
 	}
 	for _, it := range items {
-		if n, perr := parseNote(it.Notes); perr == nil && n.RepoURL == url {
+		if n, perr := parseNote(it.Notes); perr == nil && giturl.Same(n.RepoURL, url) {
 			return n, nil
 		}
 	}

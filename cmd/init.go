@@ -13,6 +13,7 @@ import (
 	"keywarden/internal/bitwarden"
 	"keywarden/internal/crypto"
 	"keywarden/internal/gitrepo"
+	"keywarden/internal/giturl"
 	"keywarden/internal/repo"
 	"keywarden/internal/sshkey"
 )
@@ -54,6 +55,9 @@ Press Enter when the key is registered... `
 func runInit(cmd *cobra.Command, args []string) error {
 	url := args[0]
 
+	if err := giturl.ValidateRemote(url); err != nil {
+		return err
+	}
 	if err := bitwarden.CheckInstalled(); err != nil {
 		return err
 	}

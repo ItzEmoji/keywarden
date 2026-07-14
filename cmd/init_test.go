@@ -46,6 +46,18 @@ func TestInitBootstrapsRepoAndNote(t *testing.T) {
 	}
 }
 
+func TestInitRejectsSchemelessURLBeforeDoingAnything(t *testing.T) {
+	setupEnv(t)
+	rootCmd.SetArgs([]string{"init", "github.com/itzemoji/key-test"})
+	err := rootCmd.Execute()
+	if err == nil {
+		t.Fatal("init with a scheme-less URL must fail")
+	}
+	if !strings.Contains(err.Error(), "git@github.com:itzemoji/key-test.git") {
+		t.Fatalf("error must suggest the SSH form, got: %v", err)
+	}
+}
+
 func TestInitIsIdempotent(t *testing.T) {
 	setupEnv(t)
 	remote := testutil.BareRemote(t)

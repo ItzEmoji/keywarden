@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"keywarden/internal/gitrepo"
+	"keywarden/internal/bitwarden"
 	"keywarden/internal/repo"
 )
 
@@ -25,11 +25,15 @@ func init() { rootCmd.AddCommand(listCmd) }
 func runList(cmd *cobra.Command, args []string) error {
 	url := args[0]
 
-	// list reads nothing secret, so it deliberately skips Bitwarden and uses
-	// the caller's own git access.
-	r, done, err := gitrepo.CloneTemp(url, "")
+	// The deploy key in Bitwarden may be the only access this machine has to
+	// the repo, so list authenticates exactly like add/use/status.
+	bw := bitwarden.NewClient()
+	if err := bw.EnsureUnlocked(); err != nil {
+		return err
+	}
+	_, r, done, err := openRepo(bw, url)
 	if err != nil {
-		return fmt.Errorf("list clones with your own git access (not the deploy key): %w", err)
+		return err
 	}
 	defer done()
 
